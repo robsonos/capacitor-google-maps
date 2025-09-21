@@ -378,6 +378,20 @@ export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogle
       markerToUpdate.gmpDraggable = _args.marker.draggable;
     }
 
+    if (markerToUpdate.content instanceof HTMLElement) {
+      const contentElement = markerToUpdate.content as HTMLElement;
+
+      if (_args.marker.iconUrl && contentElement instanceof HTMLImageElement) {
+        contentElement.src = _args.marker.iconUrl;
+      }
+
+      const transforms = ['translate(0%, 50%)'];
+      if (_args.marker.rotation !== undefined) {
+        transforms.push(`rotate(${_args.marker.rotation}deg)`);
+      }
+      contentElement.style.transform = transforms.join(' ');
+    }
+
     // TODO:: Update the icon/content
   }
 
@@ -746,6 +760,14 @@ export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogle
         img.style.width = `${marker.iconSize.width}px`;
         img.style.height = `${marker.iconSize.height}px`;
       }
+      // img.style.transform = 'translate(0%, 50%)';
+
+      // Combine transforms for centering and rotation
+      const transforms = ['translate(0%, 50%)']; // Start with our centering fix
+      if (marker.rotation !== undefined) {
+        transforms.push(`rotate(${marker.rotation}deg)`);
+      }
+      img.style.transform = transforms.join(' ');
       content = img;
     } else {
       const pinOptions: google.maps.marker.PinElementOptions = {

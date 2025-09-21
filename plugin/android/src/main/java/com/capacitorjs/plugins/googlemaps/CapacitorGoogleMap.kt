@@ -3,7 +3,9 @@ package com.capacitorjs.plugins.googlemaps
 import android.annotation.SuppressLint
 import android.graphics.*
 import android.location.Location
+import android.util.Base64
 import android.util.Log
+import android.util.Size
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -574,18 +576,25 @@ class CapacitorGoogleMap(
                     val latLngObj = markerObject.getJSONObject("coordinate")
                     nativeMarker.position = getLatLngFromJSObject(latLngObj)
                 }
-                if (markerObject.has("opacity")) {
-                    nativeMarker.alpha = markerObject.getDouble("opacity").toFloat()
+
+                if (markerObject.has("iconUrl")) {
+                    val iconUrl = markerObject.getString("iconUrl")
+                    if (iconUrl != null) {
+                        var iconSize: Size? = null
+                        if(markerObject.has("iconSize")) {
+                            val iconSizeObj = markerObject.getJSONObject("iconSize")
+                            iconSize = Size(iconSizeObj.getInt("width"), iconSizeObj.getInt("height"))
+                        }
+                        nativeMarker.setIcon(getBitmapDescriptor(iconUrl, iconSize))
+                    }
                 }
-                if (markerObject.has("title")) {
-                    nativeMarker.title = markerObject.getString("title")
+
+                if (markerObject.has("rotation")) {
+                    nativeMarker.rotation = markerObject.getDouble("rotation").toFloat()
                 }
-                if (markerObject.has("snippet")) {
-                    nativeMarker.snippet = markerObject.getString("snippet")
-                }
-                if (markerObject.has("draggable")) {
-                    nativeMarker.isDraggable = markerObject.getBoolean("draggable")
-                }
+
+                // Add any other updatable properties here if needed (title, opacity, etc.)
+                
                 callback(null)
             }
         } catch (e: GoogleMapsError) {
@@ -629,7 +638,6 @@ class CapacitorGoogleMap(
     fun updatePolygon(polygonId: String, polygonObject: JSObject, callback: (error: GoogleMapsError?) -> Unit) {
         try {
             googleMap ?: throw GoogleMapNotAvailable()
-            
             val polygon = polygons[polygonId] ?: throw InvalidArgumentsError("Polygon not found")
             val nativePolygon = polygon.googleMapsPolygon ?: throw InvalidArgumentsError("Polygon not found")
 
@@ -1008,47 +1016,17 @@ class CapacitorGoogleMap(
         markerOptions.alpha(marker.opacity)
         markerOptions.flat(marker.isFlat)
         markerOptions.draggable(marker.draggable)
+        markerOptions.rotation(marker.rotation)
         markerOptions.zIndex(marker.zIndex)
         if (marker.iconAnchor != null) {
             markerOptions.anchor(marker.iconAnchor!!.x, marker.iconAnchor!!.y)
         }
 
-
-        if (!marker.iconUrl.isNullOrEmpty()) {
-            if (this.markerIcons.contains(marker.iconUrl)) {
-                val cachedBitmap = this.markerIcons[marker.iconUrl]
-                markerOptions.icon(getResizedIcon(cachedBitmap!!, marker))
-            } else {
-                try {
-                    var stream: InputStream? = null
-                    if (marker.iconUrl!!.startsWith("https:")) {
-                        stream = URL(marker.iconUrl).openConnection().getInputStream()
-                    } else {
-                        stream = this.delegate.context.assets.open("public/${marker.iconUrl}")
-                    }
-                    var bitmap = BitmapFactory.decodeStream(stream)
-                    this.markerIcons[marker.iconUrl!!] = bitmap
-                    markerOptions.icon(getResizedIcon(bitmap, marker))
-                } catch (e: Exception) {
-                    var detailedMessage = "${e.javaClass} - ${e.localizedMessage}"
-                    if (marker.iconUrl!!.endsWith(".svg")) {
-                        detailedMessage = "SVG not supported"
-                    }
-
-                    Log.w(
-                            "CapacitorGoogleMaps",
-                            "Could not load image '${marker.iconUrl}': ${detailedMessage}. Using default marker icon."
-                    )
-                }
-            }
-        } else {
-            if (marker.colorHue != null) {
-                markerOptions.icon(BitmapDescriptorFactory.defaultMarker(marker.colorHue!!))
-            }
+        marker.iconUrl?.let {
+            markerOptions.icon(getBitmapDescriptor(it, marker.iconSize))
         }
 
         marker.markerOptions = markerOptions
-
         return markerOptions
     }
 
@@ -1311,6 +1289,64 @@ class CapacitorGoogleMap(
         data.put("radius", circle.radius)
 
         delegate.notify("onCircleClick", data)
+    }
+
+    private fun getBitmapDescriptor(
+        iconUrl: String,
+        iconSize: Size?,
+    ): BitmapDescriptor {
+        if (this.markerIcons.contains(iconUrl)) {
+            val cachedBitmap = this.markerIcons[iconUrl]
+            return getResizedIcon(cachedBitmap!!, iconSize)
+        }
+
+        try {
+            var bitmap: Bitmap? = null
+            if (iconUrl.startsWith("data:image")) {
+                // Handle base64 data URI
+                val pureBase64Encoded =
+                    iconUrl.substring(iconUrl.indexOf(",") + 1)
+                val decodedBytes = Base64.decode(pureBase64Encoded, Base64.DEFAULT)
+                bitmap = BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)
+            } else {
+                // Handle asset paths and remote URLs
+                var stream: InputStream? = null
+                if (iconUrl.startsWith("https:")) {
+                    stream = URL(iconUrl).openConnection().getInputStream()
+                } else {
+                    stream = this.delegate.context.assets.open("public/$iconUrl")
+                }
+                bitmap = BitmapFactory.decodeStream(stream)
+            }
+
+            if (bitmap != null) {
+                this.markerIcons[iconUrl] = bitmap
+                return getResizedIcon(bitmap, iconSize)
+            }
+        } catch (e: Exception) {
+            Log.w("CapacitorGoogleMaps", "Could not load image '${iconUrl}'.")
+        }
+
+        // Fallback to default marker if everything else fails
+        return BitmapDescriptorFactory.defaultMarker()
+    }
+
+    private fun getResizedIcon(
+        _bitmap: Bitmap,
+        iconSize: Size?
+    ): BitmapDescriptor {
+        var bitmap = _bitmap
+        if (iconSize != null) {
+            bitmap =
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    // This multiplication is the key to correct scaling
+                    (iconSize.width * this.config.devicePixelRatio).toInt(),
+                    (iconSize.height * this.config.devicePixelRatio).toInt(),
+                    false
+                )
+        }
+        return BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 }
 

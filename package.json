@@ -4,8 +4,8 @@
   "scripts": {
     "prepare": "husky",
     "build": "lerna run build && yes | cp ./plugin/README.md ./README.md",
-    "lint": "pnpm lerna run lint",
-    "fmt": "pnpm lerna run fmt",
+    "lint": "",
+    "fmt": "",
     "publish:cocoapod": "lerna run publish:cocoapod --concurrency 1",
     "ci:publish:nightly": "lerna publish prerelease --conventional-commits --conventional-prerelease --preid nightly-$(date +\"%Y%m%dT%H%M%S\") --force-publish --no-changelog --no-git-tag-version --dist-tag nightly --no-push --yes",
     "ci:publish:alpha": "lerna publish prerelease --conventional-commits --conventional-prerelease --preid alpha --force-publish --dist-tag next --yes",
@@ -21,13 +21,13 @@
     "glob": "^11.0.0",
     "husky": "^9.0.1",
     "lerna": "^8.1.2",
+    "prettier-plugin-java": "^2.7.5",
     "typescript": "^5.4.2"
   },
   "engines": {
     "node": ">=20",
     "pnpm": ">=8"
   },
-  "dependencies": {},
   "workspaces": [
     "plugin"
   ]

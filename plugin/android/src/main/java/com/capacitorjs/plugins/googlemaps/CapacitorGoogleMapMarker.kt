@@ -19,6 +19,7 @@ class CapacitorGoogleMapMarker(fromJSONObject: JSONObject): ClusterItem {
     var iconSize: Size? = null
     var iconAnchor: CapacitorGoogleMapsPoint? = null
     var draggable: Boolean = false
+    var rotation: Float = 0.0f 
     var googleMapMarker: Marker? = null
     var colorHue: Float? = null
     var markerOptions: MarkerOptions? = null
@@ -63,6 +64,7 @@ class CapacitorGoogleMapMarker(fromJSONObject: JSONObject): ClusterItem {
         }
 
         draggable = fromJSONObject.optBoolean("draggable", false)
+        rotation = fromJSONObject.optDouble("rotation", 0.0).toFloat()
         zIndex = fromJSONObject.optLong("zIndex").toFloat()
     }
 

@@ -460,6 +460,8 @@ export interface Marker {
    * @default 0
    */
   zIndex?: number;
+
+  rotation?: number;
 }
 
 /**
