@@ -42,10 +42,13 @@ export interface GoogleMapInterface {
   addMarkers(markers: Marker[]): Promise<string[]>;
   removeMarker(id: string): Promise<void>;
   removeMarkers(ids: string[]): Promise<void>;
+  updateMarker(id: string, options: Partial<Marker>): Promise<void>;
   addPolygons(polygons: Polygon[]): Promise<string[]>;
   removePolygons(ids: string[]): Promise<void>;
+  updatePolygon(id: string, options: Partial<Polygon>): Promise<void>;
   addCircles(circles: Circle[]): Promise<string[]>;
   removeCircles(ids: string[]): Promise<void>;
+  updateCircle(id: string, options: Partial<Circle>): Promise<void>;
   addPolylines(polylines: Polyline[]): Promise<string[]>;
   removePolylines(ids: string[]): Promise<void>;
   destroy(): Promise<void>;
@@ -241,6 +244,16 @@ export class GoogleMap {
       newMap.resizeObserver.observe(newMap.element);
     }
 
+    let onMapReadyListener: PluginListenerHandle | undefined;
+    if (callback) {
+      onMapReadyListener = await CapacitorGoogleMaps.addListener('onMapReady', (data: MapReadyCallbackData) => {
+        if (data.mapId == newMap.id) {
+          callback(data);
+          onMapReadyListener?.remove();
+        }
+      });
+    }
+
     // small delay to allow for iOS WKWebView to setup corresponding element sub-scroll views ???
     await new Promise((resolve, reject) => {
       setTimeout(async () => {
@@ -248,19 +261,11 @@ export class GoogleMap {
           await CapacitorGoogleMaps.create(options);
           resolve(undefined);
         } catch (err) {
+          onMapReadyListener?.remove();
           reject(err);
         }
       }, 200);
     });
-
-    if (callback) {
-      const onMapReadyListener = await CapacitorGoogleMaps.addListener('onMapReady', (data: MapReadyCallbackData) => {
-        if (data.mapId == newMap.id) {
-          callback(data);
-          onMapReadyListener.remove();
-        }
-      });
-    }
 
     return newMap;
   }
@@ -404,6 +409,51 @@ export class GoogleMap {
     return CapacitorGoogleMaps.removeMarker({
       id: this.id,
       markerId: id,
+    });
+  }
+
+  /**
+   * Update a marker on the map
+   *
+   * @param id id of the marker to update
+   * @param options the properties of the marker to update
+   * @returns
+   */
+  async updateMarker(id: string, options: Partial<Marker>): Promise<void> {
+    return CapacitorGoogleMaps.updateMarker({
+      id: this.id,
+      markerId: id,
+      marker: options,
+    });
+  }
+
+  /**
+   * Update a polygon on the map
+   *
+   * @param id id of the polygon to update
+   * @param options the properties of the polygon to update
+   * @returns
+   */
+  async updatePolygon(id: string, options: Partial<Polygon>): Promise<void> {
+    return CapacitorGoogleMaps.updatePolygon({
+      id: this.id,
+      polygonId: id,
+      polygon: options,
+    });
+  }
+
+  /**
+   * Update a circle on the map
+   *
+   * @param id id of the circle to update
+   * @param options the properties of the circle to update
+   * @returns
+   */
+  async updateCircle(id: string, options: Partial<Circle>): Promise<void> {
+    return CapacitorGoogleMaps.updateCircle({
+      id: this.id,
+      circleId: id,
+      circle: options,
     });
   }
 

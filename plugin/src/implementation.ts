@@ -74,6 +74,12 @@ export interface AddMarkerArgs {
   marker: Marker;
 }
 
+export interface UpdateMarkerArgs {
+  id: string;
+  markerId: string;
+  marker: Partial<Marker>;
+}
+
 export interface AddPolygonsArgs {
   id: string;
   polygons: Polygon[];
@@ -82,6 +88,12 @@ export interface AddPolygonsArgs {
 export interface RemovePolygonsArgs {
   id: string;
   polygonIds: string[];
+}
+
+export interface UpdatePolygonArgs {
+  id: string;
+  polygonId: string;
+  polygon: Partial<Polygon>;
 }
 
 export interface AddCirclesArgs {
@@ -93,6 +105,13 @@ export interface RemoveCirclesArgs {
   id: string;
   circleIds: string[];
 }
+
+export interface UpdateCircleArgs {
+  id: string;
+  circleId: string;
+  circle: Partial<Circle>;
+}
+
 export interface AddPolylinesArgs {
   id: string;
   polylines: Polyline[];
@@ -215,6 +234,9 @@ export interface CapacitorGoogleMapsPlugin extends Plugin {
   fitBounds(args: FitBoundsArgs): Promise<void>;
   mapBoundsContains(args: MapBoundsContainsArgs): Promise<{ contains: boolean }>;
   mapBoundsExtend(args: MapBoundsExtendArgs): Promise<{ bounds: LatLngBounds }>;
+  updateMarker(args: UpdateMarkerArgs): Promise<void>;
+  updatePolygon(args: UpdatePolygonArgs): Promise<void>;
+  updateCircle(args: UpdateCircleArgs): Promise<void>;
 }
 
 const CapacitorGoogleMaps = registerPlugin<CapacitorGoogleMapsPlugin>('CapacitorGoogleMaps', {

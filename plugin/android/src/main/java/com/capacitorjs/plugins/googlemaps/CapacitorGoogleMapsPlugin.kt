@@ -684,6 +684,69 @@ class CapacitorGoogleMapsPlugin : Plugin(), OnMapsSdkInitializedCallback {
     }
 
     @PluginMethod
+    fun updateMarker(call: PluginCall) {
+        try {
+            val id = call.getString("id") ?: throw InvalidMapIdError()
+            val markerId = call.getString("markerId") ?: throw InvalidArgumentsError("markerId is invalid or missing")
+            val markerObject = call.getObject("marker") ?: throw InvalidArgumentsError("marker object is missing")
+
+            val map = maps[id] ?: throw MapNotFoundError()
+            map.updateMarker(markerId, markerObject) { err ->
+                if (err != null) {
+                    throw err
+                }
+                call.resolve()
+            }
+        } catch (e: GoogleMapsError) {
+            handleError(call, e)
+        } catch (e: Exception) {
+            handleError(call, e)
+        }
+    }
+
+    @PluginMethod
+    fun updateCircle(call: PluginCall) {
+        try {
+            val id = call.getString("id") ?: throw InvalidMapIdError()
+            val circleId = call.getString("circleId") ?: throw InvalidArgumentsError("circleId is invalid or missing")
+            val circleObject = call.getObject("circle") ?: throw InvalidArgumentsError("circle object is missing")
+
+            val map = maps[id] ?: throw MapNotFoundError()
+            map.updateCircle(circleId, circleObject) { err ->
+                if (err != null) {
+                    throw err
+                }
+                call.resolve()
+            }
+        } catch (e: GoogleMapsError) {
+            handleError(call, e)
+        } catch (e: Exception) {
+            handleError(call, e)
+        }
+    }
+
+    @PluginMethod
+    fun updatePolygon(call: PluginCall) {
+        try {
+            val id = call.getString("id") ?: throw InvalidMapIdError()
+            val polygonId = call.getString("polygonId") ?: throw InvalidArgumentsError("polygonId is invalid or missing")
+            val polygonObject = call.getObject("polygon") ?: throw InvalidArgumentsError("polygon object is missing")
+
+            val map = maps[id] ?: throw MapNotFoundError()
+            map.updatePolygon(polygonId, polygonObject) { err ->
+                if (err != null) {
+                    throw err
+                }
+                call.resolve()
+            }
+        } catch (e: GoogleMapsError) {
+            handleError(call, e)
+        } catch (e: Exception) {
+            handleError(call, e)
+        }
+    }
+
+    @PluginMethod
     fun setCamera(call: PluginCall) {
         try {
             val id = call.getString("id")

@@ -29,6 +29,9 @@ import type {
   AddPolylinesArgs,
   RemovePolylinesArgs,
   RemoveTileOverlayArgs,
+  UpdateMarkerArgs,
+  UpdatePolygonArgs,
+  UpdateCircleArgs,
 } from './implementation';
 
 export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogleMapsPlugin {
@@ -355,6 +358,29 @@ export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogle
     }
   }
 
+  async updateMarker(_args: UpdateMarkerArgs): Promise<void> {
+    const map = this.maps[_args.id];
+    const markerToUpdate = map?.markers[_args.markerId];
+
+    if (!markerToUpdate) {
+      throw new Error(`Marker with id ${_args.markerId} not found.`);
+    }
+
+    if (_args.marker.coordinate) {
+      markerToUpdate.position = _args.marker.coordinate;
+    }
+
+    if (_args.marker.title !== undefined) {
+      markerToUpdate.title = _args.marker.title;
+    }
+
+    if (_args.marker.draggable !== undefined) {
+      markerToUpdate.gmpDraggable = _args.marker.draggable;
+    }
+
+    // TODO:: Update the icon/content
+  }
+
   async addPolygons(args: AddPolygonsArgs): Promise<{ ids: string[] }> {
     const polygonIds: string[] = [];
     const map = this.maps[args.id];
@@ -383,6 +409,17 @@ export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogle
     }
   }
 
+  async updatePolygon(_args: UpdatePolygonArgs): Promise<void> {
+    const map = this.maps[_args.id];
+    const polygonToUpdate = map?.polygons[_args.polygonId];
+
+    if (!polygonToUpdate) {
+      throw new Error(`Polygon with id ${_args.polygonId} not found.`);
+    }
+
+    polygonToUpdate.setOptions(_args.polygon);
+  }
+
   async addCircles(args: AddCirclesArgs): Promise<{ ids: string[] }> {
     const circleIds: string[] = [];
     const map = this.maps[args.id];
@@ -409,6 +446,17 @@ export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogle
       map.circles[id].setMap(null);
       delete map.circles[id];
     }
+  }
+
+  async updateCircle(_args: UpdateCircleArgs): Promise<void> {
+    const map = this.maps[_args.id];
+    const circleToUpdate = map?.circles[_args.circleId];
+
+    if (!circleToUpdate) {
+      throw new Error(`Circle with id ${_args.circleId} not found.`);
+    }
+
+    circleToUpdate.setOptions(_args.circle);
   }
 
   async addPolylines(args: AddPolylinesArgs): Promise<{ ids: string[] }> {

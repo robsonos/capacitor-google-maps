@@ -45,7 +45,7 @@ class CapacitorGoogleMap(
     private val tileOverlays = HashMap<String, CapacitorGoogleMapTileOverlay>()
     private val polygons = HashMap<String, CapacitorGoogleMapsPolygon>()
     private val circles = HashMap<String, CapacitorGoogleMapsCircle>()
-    private val polylines = HashMap<String, CapacitorGoogleMapPolyline>()        
+    private val polylines = HashMap<String, CapacitorGoogleMapPolyline>()
     private val markerIcons = HashMap<String, Bitmap>()
     private var clusterManager: ClusterManager<CapacitorGoogleMapMarker>? = null
 
@@ -401,7 +401,7 @@ class CapacitorGoogleMap(
                     }
                     val googleMapPolyline = googleMap?.addPolyline(polylineOptions.await())
                     googleMapPolyline?.tag = it.tag
-                    
+
                     it.googleMapsPolyline = googleMapPolyline
 
                     polylines[googleMapPolyline!!.id] = it
@@ -560,6 +560,152 @@ class CapacitorGoogleMap(
         } catch (e: GoogleMapsError) {
             callback(e)
         }
+    }
+
+    fun updateMarker(markerId: String, markerObject: JSObject, callback: (error: GoogleMapsError?) -> Unit) {
+        try {
+            googleMap ?: throw GoogleMapNotAvailable()
+
+            val marker = markers[markerId] ?: throw MarkerNotFoundError()
+            val nativeMarker = marker.googleMapMarker ?: throw MarkerNotFoundError()
+
+            CoroutineScope(Dispatchers.Main).launch {
+                if (markerObject.has("coordinate")) {
+                    val latLngObj = markerObject.getJSONObject("coordinate")
+                    nativeMarker.position = getLatLngFromJSObject(latLngObj)
+                }
+                if (markerObject.has("opacity")) {
+                    nativeMarker.alpha = markerObject.getDouble("opacity").toFloat()
+                }
+                if (markerObject.has("title")) {
+                    nativeMarker.title = markerObject.getString("title")
+                }
+                if (markerObject.has("snippet")) {
+                    nativeMarker.snippet = markerObject.getString("snippet")
+                }
+                if (markerObject.has("draggable")) {
+                    nativeMarker.isDraggable = markerObject.getBoolean("draggable")
+                }
+                callback(null)
+            }
+        } catch (e: GoogleMapsError) {
+            callback(e)
+        }
+    }
+
+    fun updateCircle(circleId: String, circleObject: JSObject, callback: (error: GoogleMapsError?) -> Unit) {
+        try {
+            googleMap ?: throw GoogleMapNotAvailable()
+
+            val circle = circles[circleId] ?: throw InvalidArgumentsError("Circle not found")
+            val nativeCircle = circle.googleMapsCircle ?: throw InvalidArgumentsError("Circle not found")
+
+            CoroutineScope(Dispatchers.Main).launch {
+                if (circleObject.has("center")) {
+                    val latLngObj = circleObject.getJSONObject("center")
+                    nativeCircle.center = getLatLngFromJSObject(latLngObj)
+                }
+                if (circleObject.has("radius")) {
+                    nativeCircle.radius = circleObject.getDouble("radius")
+                }
+                if (circleObject.has("strokeWeight")) {
+                    nativeCircle.strokeWidth = circleObject.getDouble("strokeWeight").toFloat()
+                }
+                if (circleObject.has("strokeColor")) {
+                    val strokeOpacity = circleObject.optDouble("strokeOpacity", 1.0)
+                    nativeCircle.strokeColor = processColor(circleObject.getString("strokeColor")!!, strokeOpacity)
+                }
+                if (circleObject.has("fillColor")) {
+                    val fillOpacity = circleObject.optDouble("fillOpacity", 1.0)
+                    nativeCircle.fillColor = processColor(circleObject.getString("fillColor")!!, fillOpacity)
+                }
+                callback(null)
+            }
+        } catch (e: GoogleMapsError) {
+            callback(e)
+        }
+    }
+
+    fun updatePolygon(polygonId: String, polygonObject: JSObject, callback: (error: GoogleMapsError?) -> Unit) {
+        try {
+            googleMap ?: throw GoogleMapNotAvailable()
+            
+            val polygon = polygons[polygonId] ?: throw InvalidArgumentsError("Polygon not found")
+            val nativePolygon = polygon.googleMapsPolygon ?: throw InvalidArgumentsError("Polygon not found")
+
+            CoroutineScope(Dispatchers.Main).launch {
+                // FIX: Replaced entire 'paths' block to correctly handle nested arrays for polygons with holes.
+                if (polygonObject.has("paths")) {
+                    val newShapes: MutableList<MutableList<LatLng>> = mutableListOf()
+                    val pathsArray = polygonObject.getJSONArray("paths")
+
+                    if (pathsArray.length() > 0 && pathsArray.optJSONArray(0) != null) {
+                        for (i in 0 until pathsArray.length()) {
+                            val shapeArr = pathsArray.getJSONArray(i)
+                            val shape = this@CapacitorGoogleMap.processShape(shapeArr)
+                            newShapes.add(shape)
+                        }
+                    } else if (pathsArray.length() > 0) {
+                        val shape = this@CapacitorGoogleMap.processShape(pathsArray)
+                        newShapes.add(shape)
+                    }
+
+                    if (newShapes.isNotEmpty()) {
+                        nativePolygon.points = newShapes[0]
+                        if (newShapes.size > 1) {
+                            nativePolygon.holes = newShapes.subList(1, newShapes.size)
+                        } else {
+                            nativePolygon.holes = emptyList()
+                        }
+                    }
+                }
+
+                if (polygonObject.has("strokeWeight")) {
+                    nativePolygon.strokeWidth = polygonObject.getDouble("strokeWeight").toFloat()
+                }
+                if (polygonObject.has("strokeColor")) {
+                    val strokeOpacity = polygonObject.optDouble("strokeOpacity", 1.0)
+                    nativePolygon.strokeColor = processColor(polygonObject.getString("strokeColor")!!, strokeOpacity)
+                }
+                if (polygonObject.has("fillColor")) {
+                    val fillOpacity = polygonObject.optDouble("fillOpacity", 1.0)
+                    nativePolygon.fillColor = processColor(polygonObject.getString("fillColor")!!, fillOpacity)
+                }
+                callback(null)
+            }
+        } catch (e: GoogleMapsError) {
+            callback(e)
+        }
+    }
+
+    // Add these helper methods inside the CapacitorGoogleMap class
+    private fun getLatLngFromJSObject(obj: org.json.JSONObject): LatLng {
+        val lat = obj.getDouble("lat")
+        val lng = obj.getDouble("lng")
+        return LatLng(lat, lng)
+    }
+
+    private fun processColor(hex: String, opacity: Double): Int {
+        val colorInt = Color.parseColor(hex)
+        val alpha = (opacity * 255.0).toInt()
+        val red = Color.red(colorInt)
+        val green = Color.green(colorInt)
+        val blue = Color.blue(colorInt)
+        return Color.argb(alpha, red, green, blue)
+    }
+
+    private fun processShape(shapeArr: org.json.JSONArray): MutableList<LatLng> {
+        val shape = mutableListOf<LatLng>()
+        for (i in 0 until shapeArr.length()) {
+            val obj = shapeArr.getJSONObject(i)
+            if (!obj.has("lat") || !obj.has("lng")) {
+                throw InvalidArgumentsError("LatLng object is missing the required 'lat' and/or 'lng' property")
+            }
+            val lat = obj.getDouble("lat")
+            val lng = obj.getDouble("lng")
+            shape.add(LatLng(lat, lng))
+        }
+        return shape
     }
 
     fun removeCircles(ids: List<String>, callback: (error: GoogleMapsError?) -> Unit) {
@@ -830,7 +976,7 @@ class CapacitorGoogleMap(
 
         return polygonOptions
     }
-    
+
     private fun buildPolyline(line: CapacitorGoogleMapPolyline): PolylineOptions {
         val polylineOptions = PolylineOptions()
         polylineOptions.width(line.strokeWidth * this.config.devicePixelRatio)
